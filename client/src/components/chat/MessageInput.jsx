@@ -7,85 +7,49 @@ import toast from "react-hot-toast";
 export default function MessageInput({ onSendMessage, conversationId }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const secureControlsRef = useRef(null);
+  // Use a ref to read SecureControls state without stale closures
+  const secureStateRef = useRef({ mode: null, passphrase: "", carrierFile: null });
+
+  // Callback from SecureControls whenever its state changes
+  function handleSecureStateChange({ mode, passphrase, carrierFile }) {
+    secureStateRef.current = { mode, passphrase, carrierFile };
+  }
 
   async function handleSend() {
-    if (!text.trim() || sending) return;
+    const msg = text.trim();
+    if (!msg || sending) return;
 
-    const secureMode = SecureControls.selectedMode;
-    const passphrase = SecureControls.passphrase;
+    const { mode, passphrase, carrierFile } = secureStateRef.current;
 
-    if (secureMode) {
-      // Secure send flow
-      if (!passphrase) {
-        return toast.error("Enter a passphrase for secure sending");
-      }
-
-      setSending(true);
-      try {
-        let messageData;
-
-        if (secureMode === "encrypted") {
-          const result = await secureApi.encrypt(text, passphrase);
-          messageData = {
-            conversationId,
-            content: result.content,
-            messageType: "encrypted",
-            securityMeta: result.securityMeta,
-          };
-        } else if (secureMode === "obfuscated") {
-          const result = await secureApi.obfuscate(text, passphrase);
-          messageData = {
-            conversationId,
-            content: result.content,
-            messageType: "obfuscated",
-            securityMeta: result.securityMeta,
-          };
-        } else if (secureMode === "steganographic") {
-          // Need carrier file from SecureControls
-          const carrierFile = secureControlsRef.current;
-          // We'll use the ref approach - but for now, trigger via the controls
-          toast.error("Select a carrier image first");
-          setSending(false);
-          return;
-        }
-
-        await onSendMessage(messageData);
-        setText("");
-        // Reset secure controls
-        SecureControls.handleSend?.(text);
-      } catch (error) {
-        toast.error(error.message);
-      } finally {
-        setSending(false);
-      }
-    } else {
-      // Plain send
+    // Plain message — no secure mode selected
+    if (!mode) {
       setSending(true);
       try {
         await onSendMessage({
           conversationId,
-          content: text,
+          content: msg,
           messageType: "plain",
         });
         setText("");
       } catch (error) {
-        toast.error(error.message);
+        toast.error(error.message || "Failed to send message");
       } finally {
         setSending(false);
       }
+      return;
     }
-  }
 
-  async function handleSecureSend({ message, mode, passphrase, carrierFile }) {
-    if (!text.trim()) return toast.error("Type a message first");
+    // Secure send — need passphrase
+    if (!passphrase) {
+      return toast.error("Enter a passphrase for secure sending");
+    }
 
     setSending(true);
     try {
       let messageData;
 
       if (mode === "encrypted") {
-        const result = await secureApi.encrypt(text, passphrase);
+        const result = await secureApi.encrypt(msg, passphrase);
         messageData = {
           conversationId,
           content: result.content,
@@ -93,7 +57,7 @@ export default function MessageInput({ onSendMessage, conversationId }) {
           securityMeta: result.securityMeta,
         };
       } else if (mode === "obfuscated") {
-        const result = await secureApi.obfuscate(text, passphrase);
+        const result = await secureApi.obfuscate(msg, passphrase);
         messageData = {
           conversationId,
           content: result.content,
@@ -102,14 +66,14 @@ export default function MessageInput({ onSendMessage, conversationId }) {
         };
       } else if (mode === "steganographic") {
         if (!carrierFile) {
-          toast.error("Select a carrier PNG image");
+          toast.error("Select a carrier PNG image first");
           setSending(false);
           return;
         }
-        const result = await secureApi.embed(text, passphrase, carrierFile);
+        const result = await secureApi.embed(msg, passphrase, carrierFile);
         messageData = {
           conversationId,
-          content: `[Steganographic message]`,
+          content: "[Steganographic message]",
           messageType: "steganographic",
           securityMeta: result.securityMeta,
         };
@@ -118,7 +82,8 @@ export default function MessageInput({ onSendMessage, conversationId }) {
       await onSendMessage(messageData);
       setText("");
     } catch (error) {
-      toast.error(error.message);
+      console.error("Secure send error:", error);
+      toast.error(error.message || "Secure send failed");
     } finally {
       setSending(false);
     }
@@ -134,7 +99,7 @@ export default function MessageInput({ onSendMessage, conversationId }) {
   return (
     <div>
       <SecureControls
-        onSecureSend={handleSecureSend}
+        onStateChange={handleSecureStateChange}
         disabled={sending || !text.trim()}
       />
       <div className="p-4 bg-chat-input border-t border-cyber-border">

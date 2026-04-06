@@ -54,18 +54,31 @@ export default function MessageBubble({ message, isOwn }) {
       } else if (message.messageType === "obfuscated") {
         result = await secureApi.deobfuscate(message.content, passphrase);
       } else if (message.messageType === "steganographic") {
-        // For stego, we need to fetch the image and send it
+        // For stego, we need to fetch the image and send it for extraction
         const imageUrl = message.securityMeta?.stegoImageUrl;
-        if (!imageUrl) return toast.error("No stego image found");
+        if (!imageUrl) {
+          toast.error("No steganographic image found in this message");
+          setDecrypting(false);
+          return;
+        }
+        console.log("Fetching stego image from:", imageUrl);
         const response = await fetch(imageUrl);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch stego image (${response.status})`);
+        }
         const blob = await response.blob();
         const file = new File([blob], "stego.png", { type: "image/png" });
         result = await secureApi.extract(passphrase, file);
       }
-      setRevealedText(result.message);
-      setShowDecrypt(false);
+      if (result?.message) {
+        setRevealedText(result.message);
+        setShowDecrypt(false);
+      } else {
+        toast.error("Could not decrypt message");
+      }
     } catch (error) {
-      toast.error(error.message);
+      console.error("Reveal error:", error);
+      toast.error(error.message || "Failed to reveal message");
     } finally {
       setDecrypting(false);
     }
