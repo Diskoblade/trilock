@@ -1,0 +1,13 @@
+{
+  "name": "trilock",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "npm install --prefix server && npm install --prefix client && npm run build --prefix client",
+    "start": "node server/server.js"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0"
+  }
+}
