@@ -2,6 +2,7 @@ import path from "path";
 import { encrypt, decrypt } from "../../services/encryption.js";
 import { obfuscate, deobfuscate } from "../../services/obfuscation.js";
 import { embed, extract } from "../../services/steganography.js";
+import { UPLOADS_DIR } from "../middleware/upload.js";
 
 export const encryptMessage = async (req, res) => {
   try {
@@ -112,12 +113,7 @@ export const embedInImage = async (req, res) => {
     const obfuscated = obfuscate(encryptedStr);
 
     const outputFilename = `stego-${Date.now()}.png`;
-    const outputPath = path.join(
-      process.cwd(),
-      "..",
-      "uploads",
-      outputFilename
-    );
+    const outputPath = path.join(UPLOADS_DIR, outputFilename);
 
     const result = await embed(carrierFile.path, obfuscated, outputPath);
 

@@ -63,8 +63,8 @@ export default function SecureControls({ onStateChange, disabled }) {
         alert("Only PNG files are allowed for steganography");
         return;
       }
-      if (file.size > 10 * 1024 * 1024) {
-        alert("File too large. Max 10MB.");
+      if (file.size > 25 * 1024 * 1024) {
+        alert("File too large. Max 25MB.");
         return;
       }
       setCarrierFile(file);

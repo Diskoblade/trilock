@@ -22,7 +22,8 @@ export async function embed(carrierPath, payload, outputPath) {
   return new Promise((resolve, reject) => {
     const carrierData = fs.readFileSync(carrierPath);
 
-    const png = new PNG();
+    // Use maximum deflate compression so the stego output isn't bloated
+    const png = new PNG({ deflateLevel: 9, deflateStrategy: 3 });
     png.parse(carrierData, (err, image) => {
       if (err) return reject(new Error(`Failed to parse PNG: ${err.message}`));
 

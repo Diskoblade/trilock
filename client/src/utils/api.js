@@ -15,10 +15,26 @@ async function request(endpoint, options = {}) {
   }
 
   const response = await fetch(`${BASE_URL}${endpoint}`, config);
-  const data = await response.json();
+
+  // Read as text first so we can handle non-JSON responses gracefully
+  const rawText = await response.text();
+  let data = null;
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      // Server returned non-JSON (e.g. HTML error page). Surface a clean error.
+      if (!response.ok) {
+        throw new Error(
+          `Server error (${response.status}): ${response.statusText || "Unexpected response"}`
+        );
+      }
+      throw new Error("Server returned an unexpected response");
+    }
+  }
 
   if (!response.ok) {
-    throw new Error(data.error || "Something went wrong");
+    throw new Error((data && data.error) || "Something went wrong");
   }
 
   return data;
